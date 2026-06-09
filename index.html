@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solar System Simulator - Eclipse Predictor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0a2e;
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        #app {
+            display: flex;
+            height: 100vh;
+        }
+
+        #canvas-container {
+            flex: 1;
+            position: relative;
+        }
+
+        canvas {
+            display: block;
+            background: #0a0a2e;
+        }
+
+        #sidebar {
+            width: 320px;
+            background: rgba(15, 15, 50, 0.95);
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        h1 {
+            font-size: 1.4em;
+            text-align: center;
+            color: #ffd700;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+        }
+
+        .control-group {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 15px;
+        }
+
+        .control-group h3 {
+            font-size: 0.9em;
+            color: #888;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .date-display {
+            font-size: 1.5em;
+            text-align: center;
+            color: #4ecdc4;
+            font-weight: bold;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button.active {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            height: 6px;
+            -webkit-appearance: none;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #4ecdc4;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .speed-label {
+            min-width: 60px;
+            text-align: right;
+            color: #4ecdc4;
+        }
+
+        #eclipse-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .eclipse-item {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+            border-left: 4px solid;
+            transition: background 0.2s;
+        }
+
+        .eclipse-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .eclipse-item.total {
+            border-left-color: #f5576c;
+        }
+
+        .eclipse-item.annular {
+            border-left-color: #ffd700;
+        }
+
+        .eclipse-item.partial {
+            border-left-color: #4ecdc4;
+        }
+
+        .eclipse-date {
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+
+        .eclipse-info {
+            font-size: 0.85em;
+            color: #888;
+        }
+
+        .eclipse-type {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.75em;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .eclipse-type.total {
+            background: rgba(245, 87, 108, 0.3);
+            color: #f5576c;
+        }
+
+        .eclipse-type.annular {
+            background: rgba(255, 215, 0, 0.3);
+            color: #ffd700;
+        }
+
+        .eclipse-type.partial {
+            background: rgba(78, 205, 196, 0.3);
+            color: #4ecdc4;
+        }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8em;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        #eclipse-alert {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(245, 87, 108, 0.9);
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 1.2em;
+            font-weight: bold;
+            display: none;
+            animation: pulse 1s infinite;
+            z-index: 100;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .info-text {
+            font-size: 0.85em;
+            color: #666;
+            line-height: 1.5;
+        }
+
+        #date-input {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 5px;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .stat {
+            text-align: center;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #4ecdc4;
+        }
+
+        .stat-label {
+            font-size: 0.75em;
+            color: #666;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div id="canvas-container">
+            <canvas id="canvas"></canvas>
+            <div id="eclipse-alert">🌑 SOLAR ECLIPSE IN PROGRESS!</div>
+        </div>
+        <div id="sidebar">
+            <h1>🌌 Solar System Simulator</h1>
+
+            <div class="control-group">
+                <h3>Current Date</h3>
+                <div class="date-display" id="date-display">2000-01-01</div>
+                <input type="date" id="date-input" value="2000-01-01">
+            </div>
+
+            <div class="control-group">
+                <h3>Time Controls</h3>
+                <div class="controls">
+                    <button id="btn-play">▶ Play</button>
+                    <button id="btn-pause">⏸ Pause</button>
+                    <button id="btn-reset">↺ Reset</button>
+                </div>
+                <div class="speed-control" style="margin-top: 15px;">
+                    <span>Speed:</span>
+                    <input type="range" id="speed-slider" min="0" max="100" value="50">
+                    <span class="speed-label" id="speed-label">1 day/s</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>View Options</h3>
+                <div class="controls">
+                    <button id="btn-inner">Inner Planets</button>
+                    <button id="btn-outer">Outer Planets</button>
+                    <button id="btn-all">All Planets</button>
+                </div>
+                <div class="controls" style="margin-top: 10px;">
+                    <button id="btn-orbits">Toggle Orbits</button>
+                    <button id="btn-labels">Toggle Labels</button>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>Statistics</h3>
+                <div class="stats">
+                    <div class="stat">
+                        <div class="stat-value" id="stat-days">0</div>
+                        <div class="stat-label">Days Elapsed</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="stat-eclipses">0</div>
+                        <div class="stat-label">Eclipses Found</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="stat-earth-pos">0°</div>
+                        <div class="stat-label">Earth Longitude</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="stat-moon-phase">🌑</div>
+                        <div class="stat-label">Moon Phase</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>Upcoming Eclipses</h3>
+                <div id="eclipse-list">
+                    <p class="info-text">Scanning for eclipses...</p>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>Legend</h3>
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #ffd700;"></div>
+                        <span>Sun</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #b5b5b5;"></div>
+                        <span>Mercury</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #e8cda0;"></div>
+                        <span>Venus</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #4ecdc4;"></div>
+                        <span>Earth</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #aaa;"></div>
+                        <span>Moon</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #e74c3c;"></div>
+                        <span>Mars</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #e8a87c;"></div>
+                        <span>Jupiter</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #f4d03f;"></div>
+                        <span>Saturn</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // ORBITAL MECHANICS ENGINE
+        // ==========================================
+
+        // Convert degrees to radians
+        const deg2rad = (deg) => deg * Math.PI / 180;
+        const rad2deg = (rad) => rad * 180 / Math.PI;
+
+        // Solve Kepler's equation using Newton-Raphson method
+        function solveKepler(M, e, tolerance = 1e-8) {
+            let E = M; // Initial guess
+            for (let i = 0; i < 100; i++) {
+                const dE = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+                E -= dE;
+                if (Math.abs(dE) < tolerance) break;
+            }
+            return E;
+        }
+
+        // Calculate true anomaly from eccentric anomaly
+        function trueAnomaly(E, e) {
+            return 2 * Math.atan2(
+                Math.sqrt(1 + e) * Math.sin(E / 2),
+                Math.sqrt(1 - e) * Math.cos(E / 2)
+            );
+        }
+
+        // Calculate radius from true anomaly
+        function orbitalRadius(a, e, nu) {
+            return a * (1 - e * e) / (1 + e * Math.cos(nu));
+        }
+
+        // Orbital elements for planets (J2000 epoch)
+        // Source: NASA JPL Planetary Orbital Elements
+        const ORBITAL_ELEMENTS = {
+            mercury: {
+                name: 'Mercury',
+                color: '#b5b5b5',
+                radius: 4,
+                a: 0.38709927,      // semi-major axis (AU)
+                e: 0.20563593,      // eccentricity
+                i: 7.00497902,      // inclination (degrees)
+                L: 252.25032350,    // mean longitude (degrees)
+                longPeri: 77.45779628, // longitude of perihelion
+                longNode: 48.33076593, // longitude of ascending node
+                period: 87.969       // orbital period (days)
+            },
+            venus: {
+                name: 'Venus',
+                color: '#e8cda0',
+                radius: 6,
+                a: 0.72333566,
+                e: 0.00677672,
+                i: 3.39467605,
+                L: 181.97909950,
+                longPeri: 131.60246718,
+                longNode: 76.67984255,
+                period: 224.701
+            },
+            earth: {
+                name: 'Earth',
+                color: '#4ecdc4',
+                radius: 7,
+                a: 1.00000261,
+                e: 0.01671123,
+                i: -0.00001531,
+                L: 100.46457166,
+                longPeri: 102.93768193,
+                longNode: 0.0,
+                period: 365.256
+            },
+            moon: {
+                name: 'Moon',
+                color: '#aaaaaa',
+                radius: 3,
+                // Moon orbits Earth, so these are geocentric elements
+                a: 0.00257,         // semi-major axis (AU) ~384,400 km
+                e: 0.0549,
+                i: 5.145,
+                L: 218.31617,
+                longPeri: 83.353243,
+                longNode: 125.122887,
+                period: 27.322       // sidereal period
+            },
+            mars: {
+                name: 'Mars',
+                color: '#e74c3c',
+                radius: 5,
+                a: 1.52371034,
+                e: 0.09339410,
+                i: 1.84969142,
+                L: -4.55343205,
+                longPeri: -23.94362959,
+                longNode: 49.55953891,
+                period: 686.980
+            },
+            jupiter: {
+                name: 'Jupiter',
+                color: '#e8a87c',
+                radius: 14,
+                a: 5.20288700,
+                e: 0.04838624,
+                i: 1.30439695,
+                L: 34.39644051,
+                longPeri: 14.72847983,
+                longNode: 100.47390909,
+                period: 4332.59
+            },
+            saturn: {
+                name: 'Saturn',
+                color: '#f4d03f',
+                radius: 12,
+                a: 9.53667594,
+                e: 0.05386179,
+                i: 2.48599187,
+                L: 49.95424423,
+                longPeri: 92.59887831,
+                longNode: 113.66242448,
+                period: 10759.22
+            },
+            uranus: {
+                name: 'Uranus',
+                color: '#85c1e9',
+                radius: 10,
+                a: 19.18916464,
+                e: 0.04725744,
+                i: 0.77263783,
+                L: 313.23810451,
+                longPeri: 170.95427630,
+                longNode: 74.01692503,
+                period: 30688.5
+            },
+            neptune: {
+                name: 'Neptune',
+                color: '#3498db',
+                radius: 9,
+                a: 30.06992276,
+                e: 0.00859048,
+                i: 1.77004347,
+                L: -55.12002969,
+                longPeri: 44.96476227,
+                longNode: 131.78422574,
+                period: 60182.0
+            },
+            sun: {
+                name: 'Sun',
+                color: '#ffd700',
+                radius: 20,
+                a: 0,
+                e: 0,
+                i: 0,
+                L: 0,
+                longPeri: 0,
+                longNode: 0,
+                period: 0
+            }
+        };
+
+        // ==========================================
+        // POSITION CALCULATOR
+        // ==========================================
+
+        // Calculate planet position at given time
+        function calculatePosition(planet, daysSinceJ2000) {
+            if (planet.name === 'Sun') {
+                return { x: 0, y: 0, z: 0 };
+            }
+
+            // Calculate mean motion (degrees per day)
+            const n = 360 / planet.period;
+
+            // Calculate mean anomaly at J2000
+            const M0 = planet.L - planet.longPeri;
+
+            // Calculate current mean anomaly
+            let M = (M0 + n * daysSinceJ2000) % 360;
+            if (M < 0) M += 360;
+
+            // Convert to radians
+            const Mrad = deg2rad(M);
+            const erad = planet.e;
+
+            // Solve Kepler's equation
+            const E = solveKepler(Mrad, erad);
+
+            // Calculate true anomaly
+            const nu = trueAnomaly(E, erad);
+
+            // Calculate radius
+            const r = orbitalRadius(planet.a, planet.e, nu);
+
+            // Calculate position in orbital plane
+            const xOrb = r * Math.cos(nu);
+            const yOrb = r * Math.sin(nu);
+
+            // Rotate to 3D space using orbital elements
+            const omega = deg2rad(planet.longPeri - planet.longNode);
+            const Omega = deg2rad(planet.longNode);
+            const I = deg2rad(planet.i);
+
+            // Rotation matrix
+            const cosOmega = Math.cos(Omega);
+            const sinOmega = Math.sin(Omega);
+            const cosI = Math.cos(I);
+            const sinI = Math.sin(I);
+            const cosomega = Math.cos(omega);
+            const sinomega = Math.sin(omega);
+
+            const x = (cosOmega * cosomega - sinOmega * sinomega * cosI) * xOrb +
+                      (-cosOmega * sinomega - sinOmega * cosomega * cosI) * yOrb;
+            const y = (sinOmega * cosomega + cosOmega * sinomega * cosI) * xOrb +
+                      (-sinOmega * sinomega + cosOmega * cosomega * cosI) * yOrb;
+            const z = (sinomega * sinI) * xOrb + (cosomega * sinI) * yOrb;
+
+            return { x, y, z };
+        }
+
+        // Calculate Moon position relative to Earth
+        function calculateMoonPosition(daysSinceJ2000) {
+            const moon = ORBITAL_ELEMENTS.moon;
+            return calculatePosition(moon, daysSinceJ2000);
+        }
+
+        // ==========================================
+        // ECLIPSE DETECTOR
+        // ==========================================
+
+        // Physical radii in km
+        const SUN_RADIUS = 696340;
+        const MOON_RADIUS = 1737.4;
+        const AU_IN_KM = 149597870.7;
+
+        // Calculate apparent angular radius (in radians)
+        function apparentRadius(radiusKm, distanceAU) {
+            const distanceKm = distanceAU * AU_IN_KM;
+            return Math.atan(radiusKm / distanceKm);
+        }
+
+        // Calculate angular separation between two points
+        function angularSeparation(x1, y1, z1, x2, y2, z2) {
+            const dot = x1 * x2 + y1 * y2 + z1 * z2;
+            const mag1 = Math.sqrt(x1 * x1 + y1 * y1 + z1 * z1);
+            const mag2 = Math.sqrt(x2 * x2 + y2 * y2 + z2 * z2);
+
+            // Clamp to avoid floating point errors
+            let cosAngle = dot / (mag1 * mag2);
+            cosAngle = Math.max(-1, Math.min(1, cosAngle));
+
+            return Math.acos(cosAngle);
+        }
+
+        // Check for solar eclipse
+        function checkEclipse(sunPos, moonPos, earthPos) {
+            // Vector from Earth to Sun
+            const toSun = {
+                x: sunPos.x - earthPos.x,
+                y: sunPos.y - earthPos.y,
+                z: sunPos.z - earthPos.z
+            };
+
+            // Vector from Earth to Moon
+            const toMoon = {
+                x: moonPos.x - earthPos.x,
+                y: moonPos.y - earthPos.y,
+                z: moonPos.z - earthPos.z
+            };
+
+            // Angular separation
+            const separation = angularSeparation(
+                toSun.x, toSun.y, toSun.z,
+                toMoon.x, toMoon.y, toMoon.z
+            );
+
+            // Distances
+            const sunDist = Math.sqrt(toSun.x ** 2 + toSun.y ** 2 + toSun.z ** 2);
+            const moonDist = Math.sqrt(toMoon.x ** 2 + toMoon.y ** 2 + toMoon.z ** 2);
+
+            // Apparent radii
+            const sunApparent = apparentRadius(SUN_RADIUS, sunDist);
+            const moonApparent = apparentRadius(MOON_RADIUS, moonDist);
+
+            // Check if eclipse occurs
+            if (separation < sunApparent + moonApparent) {
+                // Determine eclipse type
+                if (moonApparent > sunApparent && separation < moonApparent - sunApparent) {
+                    return { type: 'total', magnitude: 1.0 };
+                } else if (moonApparent < sunApparent && separation < sunApparent - moonApparent) {
+                    return { type: 'annular', magnitude: moonApparent / sunApparent };
+                } else {
+                    const overlap = sunApparent + moonApparent - separation;
+                    const magnitude = overlap / (2 * Math.min(sunApparent, moonApparent));
+                    return { type: 'partial', magnitude: Math.min(1, magnitude) };
+                }
+            }
+
+            return null;
+        }
+
+        // ==========================================
+        // RENDERER
+        // ==========================================
+
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // View settings
+        let viewMode = 'inner'; // 'inner', 'outer', 'all'
+        let showOrbits = true;
+        let showLabels = true;
+        let zoom = 1;
+        let offsetX = 0;
+        let offsetY = 0;
+
+        // Time settings
+        let isPlaying = false;
+        let timeSpeed = 1; // days per second
+        let currentDate = new Date('2000-01-01');
+        let daysSinceJ2000 = 0;
+
+        // Eclipse tracking
+        let eclipses = [];
+        let isEclipse = false;
+        let lastEclipseCheck = -999;
+
+        // Planet trail storage
+        let planetTrails = {};
+
+        // Resize canvas
+        function resizeCanvas() {
+            const container = document.getElementById('canvas-container');
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+        }
+
+        // Convert AU to screen coordinates
+        function auToScreen(au) {
+            const baseScale = Math.min(canvas.width, canvas.height) / 2;
+            return au * baseScale * zoom * 0.4;
+        }
+
+        // Transform coordinates to screen space
+        function toScreen(x, y) {
+            return {
+                x: canvas.width / 2 + offsetX + auToScreen(x),
+                y: canvas.height / 2 + offsetY - auToScreen(y) // Flip Y axis
+            };
+        }
+
+        // Draw starfield background
+        function drawStarfield() {
+            const stars = 200;
+            for (let i = 0; i < stars; i++) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                const size = Math.random() * 1.5;
+                const opacity = Math.random() * 0.5 + 0.3;
+
+                ctx.fillStyle = `rgba(255, 255, 255, ${opacity})`;
+                ctx.beginPath();
+                ctx.arc(x, y, size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Draw orbit path
+        function drawOrbit(planet) {
+            if (!showOrbits || planet.name === 'Sun' || planet.name === 'Moon') return;
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+
+            const steps = 100;
+            for (let i = 0; i <= steps; i++) {
+                const angle = (i / steps) * Math.PI * 2;
+                const r = planet.a * (1 - planet.e * planet.e) / (1 + planet.e * Math.cos(angle));
+                const x = r * Math.cos(angle);
+                const y = r * Math.sin(angle);
+                const screen = toScreen(x, y);
+
+                if (i === 0) {
+                    ctx.moveTo(screen.x, screen.y);
+                } else {
+                    ctx.lineTo(screen.x, screen.y);
+                }
+            }
+
+            ctx.closePath();
+            ctx.stroke();
+        }
+
+        // Draw planet
+        function drawPlanet(planet, x, y, isMoon = false) {
+            const screen = toScreen(x, y);
+            const radius = Math.max(planet.radius * (isMoon ? 0.8 : 1), 2);
+
+            // Glow effect
+            const gradient = ctx.createRadialGradient(
+                screen.x, screen.y, 0,
+                screen.x, screen.y, radius * 3
+            );
+            gradient.addColorStop(0, planet.color);
+            gradient.addColorStop(1, 'transparent');
+
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(screen.x, screen.y, radius * 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Planet body
+            ctx.fillStyle = planet.color;
+            ctx.beginPath();
+            ctx.arc(screen.x, screen.y, radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Label
+            if (showLabels) {
+                ctx.fillStyle = '#fff';
+                ctx.font = '11px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(planet.name, screen.x, screen.y - radius - 8);
+            }
+
+            return screen;
+        }
+
+        // Draw Sun with special effects
+        function drawSun() {
+            const screen = toScreen(0, 0);
+            const radius = ORBITAL_ELEMENTS.sun.radius;
+
+            // Corona effect
+            const coronaGradient = ctx.createRadialGradient(
+                screen.x, screen.y, radius,
+                screen.x, screen.y, radius * 4
+            );
+            coronaGradient.addColorStop(0, 'rgba(255, 215, 0, 0.3)');
+            coronaGradient.addColorStop(0.5, 'rgba(255, 165, 0, 0.1)');
+            coronaGradient.addColorStop(1, 'transparent');
+
+            ctx.fillStyle = coronaGradient;
+            ctx.beginPath();
+            ctx.arc(screen.x, screen.y, radius * 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Sun glow
+            const glowGradient = ctx.createRadialGradient(
+                screen.x, screen.y, 0,
+                screen.x, screen.y, radius * 2
+            );
+            glowGradient.addColorStop(0, '#fff');
+            glowGradient.addColorStop(0.3, '#ffd700');
+            glowGradient.addColorStop(1, 'transparent');
+
+            ctx.fillStyle = glowGradient;
+            ctx.beginPath();
+            ctx.arc(screen.x, screen.y, radius * 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Sun body
+            ctx.fillStyle = '#ffd700';
+            ctx.beginPath();
+            ctx.arc(screen.x, screen.y, radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (showLabels) {
+                ctx.fillStyle = '#fff';
+                ctx.font = '12px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('Sun', screen.x, screen.y - radius - 10);
+            }
+
+            return screen;
+        }
+
+        // Draw Earth-Moon system
+        function drawEarthMoonSystem(earthPos, moonPos) {
+            // Draw Earth
+            const earthScreen = drawPlanet(ORBITAL_ELEMENTS.earth, earthPos.x, earthPos.y);
+
+            // Draw Moon relative to Earth
+            const moonRelX = earthPos.x + moonPos.x;
+            const moonRelY = earthPos.y + moonPos.y;
+            const moonScreen = drawPlanet(ORBITAL_ELEMENTS.moon, moonRelX, moonRelY, true);
+
+            // Draw line between Earth and Moon
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(earthScreen.x, earthScreen.y);
+            ctx.lineTo(moonScreen.x, moonScreen.y);
+            ctx.stroke();
+
+            return { earth: earthScreen, moon: moonScreen };
+        }
+
+        // Draw eclipse effect
+        function drawEclipseEffect(earthPos, moonPos, sunPos) {
+            if (!isEclipse) return;
+
+            const earthScreen = toScreen(earthPos.x, earthPos.y);
+            const moonScreen = toScreen(earthPos.x + moonPos.x, earthPos.y + moonPos.y);
+
+            // Draw shadow cone from Moon toward Earth
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+            ctx.beginPath();
+            ctx.moveTo(moonScreen.x, moonScreen.y);
+            ctx.lineTo(earthScreen.x - 30, earthScreen.y - 30);
+            ctx.lineTo(earthScreen.x + 30, earthScreen.y + 30);
+            ctx.closePath();
+            ctx.fill();
+
+            // Eclipse glow
+            const eclipseGlow = ctx.createRadialGradient(
+                moonScreen.x, moonScreen.y, 0,
+                moonScreen.x, moonScreen.y, 50
+            );
+            eclipseGlow.addColorStop(0, 'rgba(245, 87, 108, 0.5)');
+            eclipseGlow.addColorStop(1, 'transparent');
+
+            ctx.fillStyle = eclipseGlow;
+            ctx.beginPath();
+            ctx.arc(moonScreen.x, moonScreen.y, 50, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Main render function
+        function render() {
+            // Clear canvas
+            ctx.fillStyle = '#0a0a2e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw starfield
+            drawStarfield();
+
+            // Draw orbits
+            Object.values(ORBITAL_ELEMENTS).forEach(planet => {
+                drawOrbit(planet);
+            });
+
+            // Calculate positions
+            const positions = {};
+            Object.entries(ORBITAL_ELEMENTS).forEach(([key, planet]) => {
+                if (key === 'sun' || key === 'moon') return;
+                positions[key] = calculatePosition(planet, daysSinceJ2000);
+            });
+
+            // Calculate Moon position
+            const moonPos = calculateMoonPosition(daysSinceJ2000);
+
+            // Check for eclipse
+            if (Math.abs(daysSinceJ2000 - lastEclipseCheck) > 0.1) {
+                const eclipse = checkEclipse(
+                    { x: 0, y: 0, z: 0 },
+                    {
+                        x: positions.earth.x + moonPos.x,
+                        y: positions.earth.y + moonPos.y,
+                        z: positions.earth.z + moonPos.z
+                    },
+                    positions.earth
+                );
+
+                if (eclipse) {
+                    isEclipse = true;
+                    if (!eclipses.find(e =>
+                        Math.abs(e.date - currentDate) < 86400000 * 2
+                    )) {
+                        eclipses.push({
+                            date: new Date(currentDate),
+                            ...eclipse
+                        });
+                        updateEclipseList();
+                    }
+                } else {
+                    isEclipse = false;
+                }
+                lastEclipseCheck = daysSinceJ2000;
+            }
+
+            // Draw planets
+            Object.entries(ORBITAL_ELEMENTS).forEach(([key, planet]) => {
+                if (key === 'sun' || key === 'moon') return;
+
+                // Skip outer planets in inner view
+                if (viewMode === 'inner' && ['jupiter', 'saturn', 'uranus', 'neptune'].includes(key)) {
+                    return;
+                }
+
+                if (key === 'earth') {
+                    drawEarthMoonSystem(positions.earth, moonPos);
+                } else {
+                    drawPlanet(planet, positions[key].x, positions[key].y);
+                }
+            });
+
+            // Draw Sun
+            drawSun();
+
+            // Draw eclipse effect
+            if (isEclipse) {
+                drawEclipseEffect(positions.earth, moonPos, { x: 0, y: 0 });
+                document.getElementById('eclipse-alert').style.display = 'block';
+            } else {
+                document.getElementById('eclipse-alert').style.display = 'none';
+            }
+
+            // Update stats
+            updateStats(positions.earth, moonPos);
+        }
+
+        // ==========================================
+        // UI CONTROLS
+        // ==========================================
+
+        function updateDateDisplay() {
+            const year = currentDate.getFullYear();
+            const month = String(currentDate.getMonth() + 1).padStart(2, '0');
+            const day = String(currentDate.getDate()).padStart(2, '0');
+            document.getElementById('date-display').textContent = `${year}-${month}-${day}`;
+            document.getElementById('date-input').value = `${year}-${month}-${day}`;
+        }
+
+        function updateSpeedLabel() {
+            const slider = document.getElementById('speed-slider');
+            const value = slider.value;
+
+            // Exponential scale for speed
+            if (value < 20) {
+                timeSpeed = value * 0.1; // 0-2 days/sec
+            } else if (value < 40) {
+                timeSpeed = 2 + (value - 20) * 0.5; // 2-12 days/sec
+            } else if (value < 60) {
+                timeSpeed = 12 + (value - 40) * 2; // 12-52 days/sec
+            } else if (value < 80) {
+                timeSpeed = 52 + (value - 60) * 10; // 52-252 days/sec
+            } else {
+                timeSpeed = 252 + (value - 80) * 50; // 252-1252 days/sec
+            }
+
+            let label;
+            if (timeSpeed < 1) {
+                label = `${(timeSpeed * 24).toFixed(1)} hr/s`;
+            } else if (timeSpeed < 365.25) {
+                label = `${timeSpeed.toFixed(1)} day/s`;
+            } else {
+                label = `${(timeSpeed / 365.25).toFixed(1)} yr/s`;
+            }
+
+            document.getElementById('speed-label').textContent = label;
+        }
+
+        function updateStats(earthPos, moonPos) {
+            document.getElementById('stat-days').textContent = Math.floor(daysSinceJ2000);
+
+            // Earth longitude
+            const earthLon = rad2deg(Math.atan2(earthPos.y, earthPos.x));
+            document.getElementById('stat-earth-pos').textContent =
+                `${((earthLon + 360) % 360).toFixed(1)}°`;
+
+            // Moon phase (simplified)
+            const moonAngle = Math.atan2(moonPos.y, moonPos.x);
+            const phase = ((moonAngle + Math.PI) / (2 * Math.PI)) % 1;
+            let phaseEmoji;
+            if (phase < 0.125) phaseEmoji = '🌑';
+            else if (phase < 0.25) phaseEmoji = '🌒';
+            else if (phase < 0.375) phaseEmoji = '🌓';
+            else if (phase < 0.5) phaseEmoji = '🌔';
+            else if (phase < 0.625) phaseEmoji = '🌕';
+            else if (phase < 0.75) phaseEmoji = '🌖';
+            else if (phase < 0.875) phaseEmoji = '🌗';
+            else phaseEmoji = '🌘';
+            document.getElementById('stat-moon-phase').textContent = phaseEmoji;
+
+            document.getElementById('stat-eclipses').textContent = eclipses.length;
+        }
+
+        function updateEclipseList() {
+            const list = document.getElementById('eclipse-list');
+
+            if (eclipses.length === 0) {
+                list.innerHTML = '<p class="info-text">Scanning for eclipses...</p>';
+                return;
+            }
+
+            // Sort by date
+            const sorted = [...eclipses].sort((a, b) => a.date - b.date);
+
+            // Show next 10 eclipses
+            const now = new Date();
+            const upcoming = sorted.filter(e => e.date >= now).slice(0, 10);
+
+            // Also show recent past eclipses
+            const recent = sorted.filter(e => e.date < now).slice(-3);
+
+            const display = [...recent, ...upcoming];
+
+            list.innerHTML = display.map(eclipse => {
+                const dateStr = eclipse.date.toISOString().split('T')[0];
+                const isPast = eclipse.date < now;
+
+                return `
+                    <div class="eclipse-item ${eclipse.type}" style="opacity: ${isPast ? 0.6 : 1}">
+                        <div class="eclipse-date">${dateStr}</div>
+                        <div class="eclipse-info">
+                            <span class="eclipse-type ${eclipse.type}">${eclipse.type}</span>
+                            <span>Magnitude: ${(eclipse.magnitude * 100).toFixed(1)}%</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Pre-scan for eclipses in a date range
+        function prescanEclipses(startDate, endDate) {
+            const start = startDate.getTime();
+            const end = endDate.getTime();
+            const step = 0.5; // Check every half day
+
+            const startDays = (start - Date.UTC(2000, 0, 1)) / 86400000;
+            const endDays = (end - Date.UTC(2000, 0, 1)) / 86400000;
+
+            let lastEclipseDate = -999;
+
+            for (let days = startDays; days <= endDays; days += step) {
+                const sunPos = { x: 0, y: 0, z: 0 };
+                const earthPos = calculatePosition(ORBITAL_ELEMENTS.earth, days);
+                const moonPos = calculateMoonPosition(days);
+
+                const moonAbsPos = {
+                    x: earthPos.x + moonPos.x,
+                    y: earthPos.y + moonPos.y,
+                    z: earthPos.z + moonPos.z
+                };
+
+                const eclipse = checkEclipse(sunPos, moonAbsPos, earthPos);
+
+                if (eclipse && Math.abs(days - lastEclipseDate) > 10) {
+                    const eclipseDate = new Date(Date.UTC(2000, 0, 1) + days * 86400000);
+
+                    // Verify this isn't a duplicate
+                    if (!eclipses.find(e => Math.abs(e.date - eclipseDate) < 86400000 * 2)) {
+                        eclipses.push({
+                            date: eclipseDate,
+                            ...eclipse
+                        });
+                    }
+                    lastEclipseDate = days;
+                }
+            }
+
+            updateEclipseList();
+        }
+
+        // ==========================================
+        // EVENT HANDLERS
+        // ==========================================
+
+        // Play/Pause controls
+        document.getElementById('btn-play').addEventListener('click', () => {
+            isPlaying = true;
+            document.getElementById('btn-play').classList.add('active');
+            document.getElementById('btn-pause').classList.remove('active');
+        });
+
+        document.getElementById('btn-pause').addEventListener('click', () => {
+            isPlaying = false;
+            document.getElementById('btn-pause').classList.add('active');
+            document.getElementById('btn-play').classList.remove('active');
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            currentDate = new Date('2000-01-01');
+            daysSinceJ2000 = 0;
+            eclipses = [];
+            updateDateDisplay();
+            updateEclipseList();
+        });
+
+        // Speed control
+        document.getElementById('speed-slider').addEventListener('input', updateSpeedLabel);
+
+        // Date input
+        document.getElementById('date-input').addEventListener('change', (e) => {
+            currentDate = new Date(e.target.value);
+            daysSinceJ2000 = (currentDate.getTime() - Date.UTC(2000, 0, 1)) / 86400000;
+            updateDateDisplay();
+        });
+
+        // View controls
+        document.getElementById('btn-inner').addEventListener('click', () => {
+            viewMode = 'inner';
+            zoom = 2;
+            offsetX = 0;
+            offsetY = 0;
+        });
+
+        document.getElementById('btn-outer').addEventListener('click', () => {
+            viewMode = 'outer';
+            zoom = 0.3;
+            offsetX = 0;
+            offsetY = 0;
+        });
+
+        document.getElementById('btn-all').addEventListener('click', () => {
+            viewMode = 'all';
+            zoom = 0.15;
+            offsetX = 0;
+            offsetY = 0;
+        });
+
+        document.getElementById('btn-orbits').addEventListener('click', () => {
+            showOrbits = !showOrbits;
+        });
+
+        document.getElementById('btn-labels').addEventListener('click', () => {
+            showLabels = !showLabels;
+        });
+
+        // Mouse wheel zoom
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
+            zoom *= zoomFactor;
+            zoom = Math.max(0.05, Math.min(10, zoom));
+        });
+
+        // Mouse drag to pan
+        let isDragging = false;
+        let lastX, lastY;
+
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            lastX = e.clientX;
+            lastY = e.clientY;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                offsetX += e.clientX - lastX;
+                offsetY += e.clientY - lastY;
+                lastX = e.clientX;
+                lastY = e.clientY;
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            isDragging = false;
+        });
+
+        // ==========================================
+        // MAIN LOOP
+        // ==========================================
+
+        let lastTime = 0;
+
+        function gameLoop(timestamp) {
+            const deltaTime = (timestamp - lastTime) / 1000; // Convert to seconds
+            lastTime = timestamp;
+
+            // Update time if playing
+            if (isPlaying && deltaTime < 1) { // Cap deltaTime to prevent huge jumps
+                daysSinceJ2000 += timeSpeed * deltaTime;
+                currentDate = new Date(Date.UTC(2000, 0, 1) + daysSinceJ2000 * 86400000);
+                updateDateDisplay();
+            }
+
+            // Render
+            render();
+
+            // Continue loop
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // INITIALIZATION
+        // ==========================================
+
+        function init() {
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+
+            // Set initial view
+            viewMode = 'inner';
+            zoom = 2;
+
+            // Prescan eclipses for next 20 years
+            const startScan = new Date('2000-01-01');
+            const endScan = new Date('2030-12-31');
+            prescanEclipses(startScan, endScan);
+
+            // Start game loop
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start the simulator
+        init();
+    </script>
+</body>
+</html>
